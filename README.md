@@ -4,21 +4,27 @@ One place for everything about running AMD Instinct **MI50** (gfx906, Vega 20)
 cards for local AI: the repos, the Docker images, the 16 GB and 32 GB card
 research, and what has been learned so far.
 
-The server is an HPE ML350 Gen10 with **2x MI50 32GB** (V420 BIOS), managed by
-Argos. Notes for adding a **16 GB** card are in [MI50-16GB/](MI50-16GB/README.md).
+Two PCs, both managed by Argos:
 
-Status on 2026-11-27.
+- **PC1**, an HPE ML350 Gen10 that runs Argos: **2x MI50 32GB** (V420 BIOS) and a
+  Tesla P4. See [MI50-32GB/](MI50-32GB/README.md).
+- **PC2**: **1x MI50 16GB** and a T400 (4 GB). See [MI50-16GB/](MI50-16GB/README.md).
+
+Argos runs a model on either PC, or splits one model across both over RPC.
+
+Status on 2026-12-11.
 
 ## Start here
 
 | I want to... | Go to |
 |---|---|
 | Know what the 32 GB cards in this server run and how they're tuned | [MI50-32GB/README.md](MI50-32GB/README.md) |
-| Run LLMs on a 16 GB card, or next to the 32 GB cards | [MI50-16GB/SETUP.md](MI50-16GB/SETUP.md) |
+| Run LLMs on the 16 GB card | [MI50-16GB/SETUP.md](MI50-16GB/SETUP.md) |
 | Compare MI50 16GB / 32GB / MI60 / Radeon VII / Pro VII | [MI50-16GB/SPECS-AND-DIFFERENCES.md](MI50-16GB/SPECS-AND-DIFFERENCES.md) |
 | Flash a BIOS | [MI50-16GB/BIOS.md](MI50-16GB/BIOS.md), [evilJazz 32GB gist](https://gist.github.com/evilJazz/14a4c82a67f2c52a6bb5f9cea02f5e13) |
 | Read what we found (ROCm version, kernels, engines, P2P, power) | [docs/findings.md](docs/findings.md) |
 | See what still needs testing on the real cards | [docs/llm-checklist.md](docs/llm-checklist.md), [findings: untested](docs/findings.md#merged-but-not-yet-tested-on-the-mi50s) |
+| Split one model across both PCs | [findings: two PCs and RPC](docs/findings.md#two-pcs-and-rpc) |
 | Find a Docker image | [Docker images](#docker-images) below |
 | Run AI agents safely on the box | [docs/agent-stack.md](docs/agent-stack.md), [guardian/](guardian/README.md) |
 
@@ -27,8 +33,9 @@ Status on 2026-11-27.
 ```
  Odysseus (chat, agents, tools) ──► Argos /v1 ──► mx-llama.cpp-Rocm10 llama-server
                                      │   │            (also whisper.cpp, Kokoro, sd.cpp)
-                                     │   └─ power profiles ──► fan-bridge /api/power
-                                     │                           (ilofanmonitorgpu)
+                                     │   ├─ power profiles ──► fan-bridge /api/power
+                                     │   │                       (LLMExternalFanMontior)
+                                     │   └─ argos-node on PC2 ──► llama-server / ggml-rpc-server
                                      ▼
                    ROCm 10 for gfx906, built from TheRock-gfx906
                    (zenth815/rocm10-gfx906 image; RockComp builds on it)
@@ -38,10 +45,10 @@ Status on 2026-11-27.
 
 | Repo | What it is for | Status |
 |---|---|---|
-| [argos](https://github.com/Wizard815/argos) | One OpenAI-compatible `/v1` endpoint for all local models. Replaces llama-swap: launch command builder, profiles, GPU scheduler, benchmarks, per-profile power caps. | Daily driver. Power profiles merged (PR 1), System RAM card (PR 2). Many features only tested against the simulator. |
-| [mx-llama.cpp-Rocm10](https://github.com/Wizard815/mx-llama.cpp-Rocm10) | llama.cpp fork (mx-llama.cpp base) with gfx906 kernel tuning: weight repack, MMQ/MMVQ tuning, MTP verify-pass mat-vec, tensor parallel, custom P2P AllReduce, turbo KV. See [GFX906-ROCM10.md](https://github.com/Wizard815/mx-llama.cpp-Rocm10/blob/master/GFX906-ROCM10.md). | Daily engine behind Argos. Upstream synced to c9433313 + PR 6 fixes. Open: [PR 7](https://github.com/Wizard815/mx-llama.cpp-Rocm10/pull/7) (FA prefetch defaults), [PR 8](https://github.com/Wizard815/mx-llama.cpp-Rocm10/pull/8) (vega/slop ports). |
-| [ilofanmonitorgpu](https://github.com/Wizard815/ilofanmonitorgpu) | **fan-bridge**: drives HPE iLO fans from GPU temperatures (iLO can't see the MI50s), writes power caps for Argos, and runs JBOD fans on an ESP32. | In use on iLO 5 / ML350 Gen10. Power API merged (PR 1). |
-| [odysseus](https://github.com/Wizard815/odysseus) | Self-hosted AI workspace (chat, agents, research, docs, mail). Fork of odysseus-dev/odysseus with an Argos connection suite. | In use; `docker-compose.argos.yml` points it at Argos. |
+| [argos](https://github.com/Wizard815/argos) | One OpenAI-compatible `/v1` endpoint for all local models. Replaces llama-swap: launch command builder, profiles, GPU scheduler, benchmarks, per-profile power caps. | Daily driver. Power profiles (PR 1), System RAM card (PR 2), draft model on CPU (PR 3). Since 2026-12-10: `argos-node` on each PC, "Runs on" / "Any PC" placement, RPC split of one model across PCs, CUDA node compose for the P4 and T400. Multi-PC work not yet tested on the real PCs. |
+| [mx-llama.cpp-Rocm10](https://github.com/Wizard815/mx-llama.cpp-Rocm10) | llama.cpp fork (mx-llama.cpp base) with gfx906 kernel tuning: weight repack, MMQ/MMVQ tuning, MTP verify-pass mat-vec, tensor parallel, custom P2P AllReduce, turbo KV. See [GFX906-ROCM10.md](https://github.com/Wizard815/mx-llama.cpp-Rocm10/blob/master/GFX906-ROCM10.md). | Daily engine behind Argos. Upstream synced to v1.1.1 with Qwen4 support ([PR 9](https://github.com/Wizard815/mx-llama.cpp-Rocm10/pull/9), ran about 2 h on Qwen4 with no crashes). Docker images built with RPC ([PR 10](https://github.com/Wizard815/mx-llama.cpp-Rocm10/pull/10)). PR 7 (FA prefetch defaults) and PR 8 (vega/slop ports) merged. The production image still needs a rebuild from master. |
+| [LLMExternalFanMontior](https://github.com/Wizard815/LLMExternalFanMontior) (was ilofanmonitorgpu; branch `ILO-AMD`) | **fan-bridge**: drives HPE iLO fans from GPU temperatures (iLO can't see the MI50s), writes power caps for Argos, and runs JBOD fans on an ESP32. | In use on iLO 5 / ML350 Gen10. Power API (PR 1). 2026-12-07: fan curve with a cap on the fan minimum, GPUs read 10x a second, heat ease (unpins clocks and drops HBM OC when fans can't keep up), crash-safe evidence log. |
+| [odysseus](https://github.com/Wizard815/odysseus) | Self-hosted AI workspace (chat, agents, research, docs, mail). Fork of odysseus-dev/odysseus with an Argos connection suite. | In use; `docker-compose.argos.yml` points it at Argos. The model picker shows Argos server / family / model folders (2026-12-04). |
 | [whisper.cpp-rocm10-gfx906](https://github.com/Wizard815/whisper.cpp-rocm10-gfx906) | whisper.cpp fork for gfx906 / ROCm 10 with a llama-server-style model lifecycle (`--lazy-load`, `/unload`, `--idle-timeout`). | Work in progress. Lifecycle verified on CPU; HIP path and `max-ilp` not benchmarked on the MI50s. |
 | [colibri-gfx906](https://github.com/Wizard815/colibri-gfx906) | Mirror of JustVugg/colibri: CPU-first pure-C engine that streams MoE experts from disk to run very large models at all. | Pure upstream mirror (2.2.0). HIP tier untested on MI50. See [verdict](docs/findings.md#engines-other-than-llamacpp). |
 | [ML-gfx906](https://github.com/Wizard815/ML-gfx906) | Mirror of mixa3607/ML-gfx906: ROCm, PyTorch, vLLM, ComfyUI, llama.cpp and Project Maya builds for gfx906. | Pure upstream mirror. Source of the `mixa3607/*-gfx906` images. |
@@ -81,10 +88,10 @@ and the [TheRock-gfx906 SDK image](https://github.com/Wizard815/TheRock-gfx906/b
 
 | Image | Where |
 |---|---|
-| `ghcr.io/rayakame/llama.cpp-gfx906:b12230-v0.7.1` | rayakame's gfx906 llama.cpp, for the A/B in the [checklist](docs/llm-checklist.md) |
+| `ghcr.io/rayakame/llama.cpp-gfx906` | rayakame's gfx906 llama.cpp (v0.8.0 is current), for the A/B in the [checklist](docs/llm-checklist.md) |
 | `ghcr.io/llaminar/llaminar:master` | Llaminar engine ([verdict](docs/findings.md#engines-other-than-llamacpp)) |
 | `ghcr.io/odysseus-dev/odysseus:latest` | Default `ODYSSEUS_IMAGE` in the odysseus compose files |
-| `fan-bridge:latest`, Argos, `rockcomp:gfx906` | Built locally from ilofanmonitorgpu, argos and RockComp; not published |
+| `fan-bridge:latest`, Argos, `rockcomp:gfx906` | Built locally from LLMExternalFanMontior, argos and RockComp; not published |
 
 ## Basics
 

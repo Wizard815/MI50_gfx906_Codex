@@ -1,7 +1,7 @@
 # What we found
 
-[Back to README](../README.md). Research and MI50 test results from November 2026,
-newest first within each section. Each item links to the deeper doc or PR.
+[Back to README](../README.md). Research and MI50 test results from November and
+December 2026, newest first within each section. Each item links to the deeper doc or PR.
 
 ## ROCm: stay on TheRock main, not ROCm 10.2
 
@@ -18,6 +18,30 @@ newest first within each section. Each item links to the deeper doc or PR.
 
 ## mx-llama.cpp kernels
 
+### Upstream v1.1.1 and Qwen4 (PR 9, merged 2026-12-10)
+
+[PR 9](https://github.com/Wizard815/mx-llama.cpp-Rocm10/pull/9) merges upstream
+llama.cpp to v1.1.1 for Qwen4 support, plus a gfx906 wave kernel for 512-expert
+top-10 MoE routing (with a switch to turn it off).
+
+- Qwen4-35B-A3B ran about 2 h on 2x MI50 32GB with no crashes.
+- It has 256 experts, top-8, so the 512x10 kernel never runs for it.
+- Best pick: `-sm tensor`, q8 KV, `-ot per_layer_token_embd=CPU`, one 512K slot,
+  no MTP, `-ub 512`: about 894-1036 tok/s prompt, 46-73 tok/s decode.
+- With MTP under `-sm tensor` the log says "using CPU sampler". That is by design;
+  `LLAMA_MTP_TENSOR_MIRROR=1` opts in to GPU sampling. Why MTP gains so little on
+  Qwen4 is still open.
+- Prompt speed is the reliable number; decode with MTP varies about ±15%.
+- Still to do: A/B against the old production build on the same model and flags,
+  and rebuild the production image from master.
+
+### rayakame 64-row weight tiles (test branch only)
+
+rayakame v0.8.0's "planes" weight tiles are ported on the test branch
+`claude/project-thread-1cmgpe`, not on master. It builds for gfx906 but has not
+run on the MI50s. `GGML_CUDA_{Q4,Q8,KQUANT,IQ}_TILES=0` restores the old path, and
+`scripts/gfx906-tiles-ab.sh` is the A/B. Merge only after that A/B.
+
 ### FA tile rows and K/V prefetch (mx-llama.cpp-Rocm10 PR 7)
 
 MI50 A/B on 2026-11-27 with `scripts/gfx906-fa-prefetch-ab.sh`, 2x MI50 32GB,
@@ -29,13 +53,13 @@ Qwen3.8-27B UD-Q6_K_XL (GQA 6):
 - `GGML_CUDA_FA_GQA_PAD=0`: decode **16-31% slower** at 16K+ rows, so padding stays on.
 - End to end: within about 1%.
 
-Result: [PR 7](https://github.com/Wizard815/mx-llama.cpp-Rocm10/pull/7) turns
+Result (merged): [PR 7](https://github.com/Wizard815/mx-llama.cpp-Rocm10/pull/7) turns
 `GGML_FA_TILE_GFX906` off by default and sets `GGML_FA_KV_PREFETCH=32`
 (`62` gives the old behaviour). Don't turn the rows back on without a new MI50 A/B.
 
 ### Ports from llama-of-vega.cpp and slop.cpp (PR 8)
 
-[PR 8](https://github.com/Wizard815/mx-llama.cpp-Rocm10/pull/8) ports:
+[PR 8](https://github.com/Wizard815/mx-llama.cpp-Rocm10/pull/8) (merged) ports:
 
 - vega 6943a105: HIP graph churn fix (2 lines).
 - vega 210b13ec plus the IQ3_XXS vec-dot mask: IQ2_S / IQ3_XXS sign fix.
@@ -89,23 +113,43 @@ write-up and our own checks:
 - Before trying `-sm tensor` on the ML350: run RockComp `bench info` (BAR size per
   GPU, topology, P2P matrix) and `rocm-bandwidth-test`, and check ACS.
 
+## Two PCs and RPC
+
+Added 2026-12-10. PC1 (runs Argos) has 2x MI50 32GB and a Tesla P4; PC2 has an
+MI50 16GB and a T400.
+
+- `argos-node` runs on each PC and reports its GPUs, CPU, memory, disk and GPU
+  heat to Argos. NVIDIA cards are read with `nvidia-smi`, and a CUDA node compose
+  covers the P4 and T400.
+- A profile can pin a PC ("Runs on"), or let Argos pick one ("Any PC"), scored by
+  speed, load and free VRAM.
+- One model can be split across both PCs over RPC: mx-llama.cpp-Rocm10's Docker
+  images now ship `ggml-rpc-server` and `--rpc`
+  ([PR 10](https://github.com/Wizard815/mx-llama.cpp-Rocm10/pull/10)).
+- None of this has run on the real PCs yet. RPC goes over the network, so expect
+  it to be slower than one box; use it only for models that don't fit on PC1.
+
 ## Power profiles
 
 - Argos sets a **power cap and top SCLK per profile** (Profiles -> Power), with an
   idle setting and a main switch. Benchmarks save watts, tokens per watt and
   prompt tokens per watt.
 - Argos's container has a read-only `/sys`, so the writes go through **fan-bridge**
-  (`/api/power` in [ilofanmonitorgpu](https://github.com/Wizard815/ilofanmonitorgpu)),
+  (`/api/power` in [LLMExternalFanMontior](https://github.com/Wizard815/LLMExternalFanMontior)),
   which needs its writable `/gpu/cardN` mounts.
 - Junction guard 95 °C: the card halves SCLK above about 95 °C.
 - Decode is bandwidth-bound, so the cap mostly costs prompt speed. The V420 32 GB
   BIOS loses about 1% at 178 W. Compare stock, 205 W, 180 W, 150 W and 135 W per model.
+- **No HBM overclock on the 32 GB cards:** it caused a PCIe abort and machine-check
+  crashes on 2026-12-06 and 12-07. Stock clocks and 178 W until the new cooling.
+- fan-bridge now eases heat itself: when the fans can't keep up it unpins clocks and
+  drops any HBM overclock, and it keeps a crash-safe evidence log (2026-12-07).
 - Still to measure: real tokens per watt per model, and whether the V420 default cap
   really is 178 W.
 
 ## Merged but not yet tested on the MI50s
 
-In rough order of value (survey of all repos, 2026-11-27):
+In rough order of value (survey of all repos 2026-11-27, updated 2026-12-11):
 
 1. mx-llama PR 2 MTP verify-pass kernels (A/B switches above).
 2. rayakame v0.7.1 vs our build, same GGUF, 205 W.
@@ -116,7 +160,10 @@ In rough order of value (survey of all repos, 2026-11-27):
    GCN MMQ legacy.
 7. RockComp `bench info` / `p2p`.
 8. Argos features tested only against the simulator, including power cap writes.
-9. mx-llama PR 7 and PR 8 once merged.
+9. mx-llama PR 7 and PR 8 (merged): FA prefetch defaults, IQ2_S/IQ3_XXS signs,
+   graph churn fix, upload ring.
+10. Argos multi-PC placement and the RPC split across PC1 and PC2.
+11. rayakame 64-row tiles (test branch) with `scripts/gfx906-tiles-ab.sh`.
 
 Note: GDN `rs_replay` is hard-coded off in mx-llama and needs a switch before any
 A/B. The running checklist is [llm-checklist.md](llm-checklist.md).

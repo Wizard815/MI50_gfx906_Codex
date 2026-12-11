@@ -1,7 +1,7 @@
 # MI50 32GB
 
-[Back to README](../README.md). The cards in this server: **2x MI50 32GB**
-(V420 BIOS, `113-D1640200-043`) in an HPE ML350 Gen10. This page collects what is
+[Back to README](../README.md). The cards in PC1: **2x MI50 32GB**
+(V420 BIOS, `113-D1640200-043`) and a Tesla P4 in an HPE ML350 Gen10. This page collects what is
 specific to them; the deeper research lives in the linked docs.
 
 ## The card
@@ -25,13 +25,15 @@ specific to them; the deeper research lives in the linked docs.
 
 ## Cooling and power
 
-- iLO can't see the MI50 temperatures, so [fan-bridge](https://github.com/Wizard815/ilofanmonitorgpu)
+- iLO can't see the MI50 temperatures, so [fan-bridge](https://github.com/Wizard815/LLMExternalFanMontior)
   raises iLO's fan minimum from the GPU junction and HBM temperatures.
 - Power caps per model are set from Argos (Profiles -> Power) through fan-bridge.
   The V420 BIOS loses about 1% at 178 W; rayakame benchmarks at 205 W with HBM
   pinned at 1180 MHz. See [findings: power](../docs/findings.md#power-profiles).
-- Try HBM at 1100 and 1180 MHz with a perplexity run to catch silent errors
-  (check `pp_dpm_mclk` first).
+- **No HBM overclock on these cards.** It caused a PCIe abort and machine-check
+  crashes on 2026-12-06 and 12-07. Both cards stay at stock clocks and the 178 W
+  cap.
+- Until the new cooling is fitted they run at 88-96 °C junction under load.
 
 ## What runs on them
 
@@ -42,16 +44,22 @@ specific to them; the deeper research lives in the linked docs.
   (`--n-cpu-moe`, `--moe-cache-mib`). Qwen3.8-27B at Q6/Q8 fits with room for
   context. For 500B+ MoEs see Maya and colibri in
   [findings: engines](../docs/findings.md#engines-other-than-llamacpp).
-- **Two cards:** layer split works today. Tensor split (`-sm tensor`, MTP drafts
+- **Qwen4-35B-A3B (2026-12-10, mx PR 9):** best pick so far is `-sm tensor`, q8 KV,
+  `-ot per_layer_token_embd=CPU`, one 512K slot, no MTP, `-ub 512`: about
+  894-1036 tok/s prompt and 46-73 tok/s decode. MTP gains little there.
+- **Two cards:** layer split works today, and `-sm tensor` ran Qwen4 for about 2 h. Tensor split (`-sm tensor`, MTP drafts
   included) needs working P2P first: see
   [findings: P2P](../docs/findings.md#multi-gpu-and-p2p).
 - **Measured here (2026-11-27):** the FA tile rows / K/V prefetch A/B on
   Qwen3.8-27B ([findings](../docs/findings.md#fa-tile-rows-and-kv-prefetch-mx-llamacpp-rocm10-pr-7)).
 
-## Adding a 16 GB card
+## The 16 GB card
 
-See [MI50-16GB/SETUP.md](../MI50-16GB/SETUP.md#5-a-16-gb-card-next-to-the-32-gb-cards).
-Check `sramecc+`, `pp_dpm_mclk`, `power1_cap_max`, and run the same BIOS family.
+The MI50 16GB sits in PC2, not in this box. Argos reaches it through `argos-node`
+and can split one model across both PCs over RPC: see
+[findings: two PCs and RPC](../docs/findings.md#two-pcs-and-rpc). For putting a
+16 GB card next to these, see
+[MI50-16GB/SETUP.md](../MI50-16GB/SETUP.md#5-a-16-gb-card-next-to-the-32-gb-cards).
 
 ## Still to check
 
