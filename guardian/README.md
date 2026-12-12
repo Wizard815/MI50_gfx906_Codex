@@ -64,6 +64,12 @@ Edit `rules.json`. Each rule is a `[regex, reason]` pair, and the strictest matc
 `ask`). Set `ask_when_unattended` to `"allow"` only if you trust your agents more than
 the rules.
 
+The guardian's own folder (`rules.json`, `guardian.py`) and its state folder are always
+protected, wherever `protected_paths` points: a write there is denied, relative paths
+included (judged from the agent's folder; the hook reads it from Claude Code's `cwd`).
+`env`/`printenv` are only allowed on their own, and `find -exec`, `awk` with `system()`
+or pipes, and `sed -n` with `e`/`w` ask first, since each runs any command.
+
 ## Be honest about the limits
 
 This is a seatbelt, not a vault. A determined or confused agent can hide a command

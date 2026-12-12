@@ -84,15 +84,23 @@ def write_targets(piece):
     return targets
 
 
+def _self_paths():
+    """The guardian's own files: an agent that may rewrite them can turn the guardian off."""
+    return [str(RULES_FILE), str(HERE), str(STATE_DIR)]
+
+
 def touches_protected_path(cmd, protected):
     home = str(Path.home())
+    protected = list(protected) + _self_paths()
     for piece in split_command(cmd):
         for tok in write_targets(piece):
             if tok in HARMLESS_DEVICES:
                 continue
-            expanded = tok.replace("$HOME", home)
+            expanded = tok.replace("$HOME", home).replace("${HOME}", home)
             if expanded.startswith("~"):
                 expanded = home + expanded[1:]
+            # a relative path (rules.json, ../guardian/x) is judged where the command runs
+            expanded = os.path.normpath(os.path.join(os.getcwd(), expanded))
             for p in protected:
                 p_exp = home + p[1:] if p.startswith("~") else p
                 if expanded == p_exp or expanded.startswith(p_exp.rstrip("/") + "/"):
@@ -241,6 +249,9 @@ def mode_check(args):
 def mode_hook():
     """Claude Code PreToolUse hook. Configure with matcher "Bash|Write|Edit|MultiEdit"."""
     event = json.load(sys.stdin)
+    # relative paths in the command are the agent's, not ours: judge them from its folder
+    if event.get("cwd") and os.path.isdir(event["cwd"]):
+        os.chdir(event["cwd"])
     tool = event.get("tool_name", "")
     tin = event.get("tool_input", {}) or {}
     rules = load_rules()

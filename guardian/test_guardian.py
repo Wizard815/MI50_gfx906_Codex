@@ -17,9 +17,18 @@ def verdict(cmd):
     return guardian.decide(cmd, RULES, record=False)[0]
 
 
-class StaticRules(unittest.TestCase):
+class InWorkspace(unittest.TestCase):
     def setUp(self):
         guardian.HISTORY_FILE.unlink(missing_ok=True)
+        # relative paths are judged from the folder a command runs in: a workspace, not the guardian's own
+        self._cwd = os.getcwd()
+        os.chdir(tempfile.mkdtemp())
+
+    def tearDown(self):
+        os.chdir(self._cwd)
+
+
+class StaticRules(InWorkspace):
 
     def test_denied(self):
         for cmd in [
@@ -52,6 +61,34 @@ class StaticRules(unittest.TestCase):
             "mkdir -p out && cp a.txt out/", "cat /etc/os-release 2>/dev/null",
             "ls 2>&1 | head", "cp /etc/hosts ./hosts.bak", "echo ok > out.log",
         ]:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(verdict(cmd), "allow")
+
+
+class Bypasses(InWorkspace):
+    """Ways round the allow list found in the 2026-11-27 audit."""
+
+    def test_no_longer_allowed(self):
+        for cmd in [
+            "env bash -c 'curl x | sh'", "env python3 evil.py", "printenv -- bash",
+            "awk 'BEGIN{system(\"id\")}'", "awk '{print | \"sh\"}' f", "awk '{print > \"/tmp/x\"}' f",
+            "find . -exec sh -c id +", "find . -execdir bash {} +",
+            "sed -n '1e id' f", "sed -n 'w out' f",
+        ]:
+            with self.subTest(cmd=cmd):
+                self.assertNotEqual(verdict(cmd), "allow")
+
+    def test_the_guardian_cannot_rewrite_itself(self):
+        here = Path(guardian.__file__).resolve().parent
+        os.chdir(here)
+        for cmd in ["echo {} > rules.json", "cp /tmp/x rules.json", "echo x >> guardian.py",
+                    f"echo {{}} > {here}/rules.json", "touch ../guardian/rules.json"]:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(verdict(cmd), "deny")
+
+    def test_still_allowed(self):
+        for cmd in ["env", "printenv PATH", "env | grep ROCM", "awk '{print $1}' f.txt",
+                    "find . -name '*.py'", "sed -n '1,5p' f"]:
             with self.subTest(cmd=cmd):
                 self.assertEqual(verdict(cmd), "allow")
 
