@@ -30,6 +30,10 @@
 
   "ask": [
     ["\\bfind\\b.*(-delete|-exec\\s+rm)", "find that deletes files"],
+    ["\\bfind\\b.*\\s-(exec|execdir|ok|okdir|fprint0?|fprintf|fls)\\b", "find that runs commands or writes files"],
+    ["\\bawk\\b.*(\\bsystem\\s*\\(|\\|\\s*\\\"|\\|&|>\\s*\\\"|\\bgetline\\b)", "awk that runs commands or writes files"],
+    ["\\bsed\\s+-n\\b[^|;&]*['\\\"\\s;\\d/}](e|w|W)(\\s|['\\\"]|$)", "sed that runs commands or writes files"],
+    ["\\b(jq|yq)\\b.*(\\s-i\\b|--in-place)", "edits a file in place"],
     ["\\b(apt|apt-get|dpkg|snap)\\b\\s+(install|remove|purge|upgrade|dist-upgrade|-i|-r)", "system package change"],
     ["\\bpip3?\\s+install\\b|\\buv\\s+pip\\s+install\\b|\\bnpm\\s+(i|install)\\s+-g\\b", "installs packages"],
     ["\\bsystemctl\\s+(start|stop|restart|enable|disable|mask)\\b", "changes a system service"],
@@ -45,7 +49,8 @@
   ],
 
   "allow": [
-    ["^(ls|ll|pwd|cd|echo|printf|cat|head|tail|less|wc|sort|uniq|cut|tr|diff|grep|rg|egrep|fgrep|find|fd|tree|stat|file|du|df|free|uptime|whoami|id|date|which|type|env|printenv|true|false|test|basename|dirname|realpath|sleep|jq|yq|awk|sed -n)(\\s|$)", "read-only command"],
+    ["^(ls|ll|pwd|cd|echo|printf|cat|head|tail|less|wc|sort|uniq|cut|tr|diff|grep|rg|egrep|fgrep|find|fd|tree|stat|file|du|df|free|uptime|whoami|id|date|which|type|true|false|test|basename|dirname|realpath|sleep|jq|yq|awk|sed -n)(\\s|$)", "read-only command"],
+    ["^(env|printenv)(\\s+(-0|--null|[A-Za-z_][A-Za-z0-9_]*))*\\s*$", "prints the environment (env with a command after it is not read-only)"],
     ["^git\\s+(status|log|diff|show|branch|fetch|pull|add|commit|checkout|switch|stash|rev-parse|remote -v|ls-files|blame)(\\s|$)", "everyday git"],
     ["^(python3?|node|pnpm|npm|npx|uv|pytest|make|cargo|go)\\s", "build/test tooling"],
     ["^(rocm-smi|amd-smi|rocminfo|nvtop|radeontop)(\\s+(--show\\S*|-[a-z]+|list|metric|static))*\\s*$", "GPU read-only status"],
