@@ -10,6 +10,7 @@ The public documentation hub for the MI50 work: which repo does what, card setup
 
 - `main` = `62c68f4c7`. No open pull requests and no unmerged work.
 - The hub's text dates from 2026-12-11, so it is behind the repos.
+- License: stays Apache-2.0, so the findings are easy to share. Decided by the owner on 2026-12-24.
 
 ## Next tasks
 
