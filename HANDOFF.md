@@ -18,7 +18,8 @@ The public documentation hub for the MI50 work: which repo does what, card setup
    - TheRock-gfx906 PR 5 merged: compiler ww51, SDK build not confirmed yet.
    - ML-gfx906 PR 3 merged: maya v1.2.22 at 14.7 t/s on GLM-5.3-Flash. strata at 41 t/s against 60 for mx on the same model.
    - Tiles test: 64-row tiles gave 35 to 116% faster small-batch prefill on one card. Q8_0 tiles are slower at 512 tokens and stay off.
-   - Q6_K prefill tile change: +2.7% (mx PR 12).
+   - mx PR 12 merged: Q6_K prefill tile change, +2.7%. mx PR 14 merged: two decode switches, off by default. The merged pair has not run on a card.
+   - odysseus PR 2 and fan monitor PR 4 merged, both waiting for a live test.
 2. Tick off finished items in `docs/llm-checklist.md` as hardware tests come in.
 
 ## Rules
