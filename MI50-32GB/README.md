@@ -29,11 +29,14 @@ specific to them; the deeper research lives in the linked docs.
   raises iLO's fan minimum from the GPU junction and HBM temperatures.
 - Power caps per model are set from Argos (Profiles -> Power) through fan-bridge.
   The V420 BIOS loses about 1% at 178 W; rayakame benchmarks at 205 W with HBM
-  pinned at 1180 MHz. See [findings: power](../docs/findings.md#power-profiles).
+  pinned at 1180 MHz, which these cards must not copy (next point). See [findings: power](../docs/findings.md#power-profiles).
 - **No HBM overclock on these cards.** It caused a PCIe abort and machine-check
   crashes on 2026-12-06 and 12-07. Both cards stay at stock clocks and the 178 W
   cap.
-- Until the new cooling is fitted they run at 88-96 °C junction under load.
+- One ducted fan cools both cards, at about 6,000 rpm flat out. Under a heavy test load on
+  2027-01-01 they peaked at 85 and 83 °C. Before the duct they ran at 88-96 °C junction.
+  The wiring, and a relay backup fan, are in the fan monitor's
+  [TWO-FAN-RELAY.md](https://github.com/Wizard815/LLMExternalFanMontior/blob/ILO-AMD/docs/gpu-fans/TWO-FAN-RELAY.md).
 
 ## What runs on them
 
@@ -47,8 +50,13 @@ specific to them; the deeper research lives in the linked docs.
 - **Qwen4-35B-A3B (2026-12-10, mx PR 9):** best pick so far is `-sm tensor`, q8 KV,
   `-ot per_layer_token_embd=CPU`, one 512K slot, no MTP, `-ub 512`: about
   894-1036 tok/s prompt and 46-73 tok/s decode. MTP gains little there.
-- **Two cards:** layer split works today, and `-sm tensor` ran Qwen4 for about 2 h. Tensor split (`-sm tensor`, MTP drafts
-  included) needs working P2P first: see
+- **Long context (2026-12-28):** Qwen4 went from 36 to 52 tok/s at 64K and from 26 to 46 at 128K
+  with sparse flash attention, on by default in mx `master`
+  ([findings](../docs/findings.md#sparse-flash-attention-for-long-context-pr-25-and-27)).
+- **MoE models:** `-ub 1024` read prompts fastest in Wizard's auto-tune run
+  ([findings](../docs/findings.md#-ub-for-moe-models-argos-pr-14)).
+- **Two cards:** layer split is the default choice. `-sm tensor` ran Qwen4 for about 2 h, but it is
+  only at full speed with working P2P: see
   [findings: P2P](../docs/findings.md#multi-gpu-and-p2p).
 - **Measured here (2026-11-27):** the FA tile rows / K/V prefetch A/B on
   Qwen3.8-27B ([findings](../docs/findings.md#fa-tile-rows-and-kv-prefetch-mx-llamacpp-rocm10-pr-7)).

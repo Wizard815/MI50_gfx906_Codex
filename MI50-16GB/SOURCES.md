@@ -36,11 +36,11 @@ not from reading the page itself.
 ## Software, drivers, problems
 
 - **S22** https://rocm.docs.amd.com/en/docs-6.0.0/about/release-notes.html , https://rocm.docs.amd.com/projects/install-on-linux/en/docs-7.0.0/reference/system-requirements.html (snippets): gfx906 maintenance mode from ROCm 6.0, 5.7 the last full support, fixes until Q2 2024; unsupported in 7.0.
-- **S23** https://github.com/Wizard815/TheRock-gfx906 , https://hub.docker.com/r/zenth815/rocm10-gfx906: ROCm 10 from TheRock with one gfx906 patch; upstream ROCm 10 officially starts at gfx908.
-- **S24** https://github.com/mixa3607/ML-gfx906: gfx906 builds of llama.cpp, ComfyUI, PyTorch etc.; legacy (6.3.3) builds dropped; amd-memory-tweak; supports Radeon VII / MI50 / MI60. Local checkout at `/home/user/ML-gfx906` (ROCm 7.14 presets).
+- **S23** https://github.com/Wizard815/TheRock-gfx906 , https://hub.docker.com/r/zenth815/rocm10-gfx906: ROCm 10 from TheRock for gfx906 (its one compiler patch was dropped once upstream had it); upstream ROCm 10 officially starts at gfx908.
+- **S24** https://github.com/mixa3607/ML-gfx906: gfx906 builds of llama.cpp, ComfyUI, PyTorch etc.; legacy (6.3.3) builds dropped; amd-memory-tweak; supports Radeon VII / MI50 / MI60.
 - **S43** https://skyne98.github.io/wiki-gfx906/installing_ROCm_7.x.html: ROCm 7.x on gfx906 by copying gfx906 rocBLAS files from an older package.
 - **S42** https://forum.level1techs.com/t/guide-prebuilt-fix-rocm-math-libraries-segfault-on-gfx906-with-ecc-disabled-vega-ii-radeon-vii-some-mi50s/252873: `sramecc-` cards (Radeon VII, Vega II, some MI50s) segfault in rocBLAS because recent ROCm ships only `sramecc+` kernels; rebuild fix for ROCm 7.2.3.
-- **S39** https://rocm.docs.amd.com/en/latest/how-to/Bar-Memory.html: BAR is about the VRAM size; Above 4G Decoding needed.
+- **S39** https://rocm.docs.amd.com/en/docs-7.0.0/how-to/Bar-Memory.html: BAR is about the VRAM size; Above 4G Decoding needed.
 - **S30** https://h30434.www3.hp.com/t5/Business-PCs-Workstations-and-Point-of-Sale-Systems/Is-the-Z840-compatible-with-AMD-MI50-32GB/m-p/9446723 (snippet): an MI50 32GB needed Above 4G Decoding to POST.
 - **S18** https://www.dell.com/community/en/conversations/precision-fixed-workstations/no-boot-no-video-when-adding-an-amd-instinct-mi50-in-my-7820/6858a82c03f07b7681d3fb2f (snippet): an MI50 caused no boot / no video in a Precision 7820; passive card.
 - **S41** https://github.com/gnif/vendor-reset: Vega 20 supported only as "Radeon VII" (and MI100); MI50 not listed.

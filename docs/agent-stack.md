@@ -77,9 +77,9 @@ sudo usermod -aG render,video agent
 
 To run agents on your own GPU instead of a paid API, serve a model with
 [llama.cpp](https://github.com/ggml-org/llama.cpp). The MI50 is `gfx906`. Newer ROCm
-releases dropped official gfx906 support, so the **Vulkan** build is the easiest route.
-A ROCm build with `-DAMDGPU_TARGETS=gfx906` also works if you have a ROCm version that
-still runs on the card.
+releases dropped official gfx906 support, so the **Vulkan** build is the easiest route
+on a bare machine. On this server, use the ROCm 10 engine behind Argos instead
+([README](../README.md#the-stack)): its `/v1` address takes the place of the one below.
 
 ```bash
 llama-server -m /models/your-model.gguf -ngl 99 -c 32768 --host 127.0.0.1 --port 8080
