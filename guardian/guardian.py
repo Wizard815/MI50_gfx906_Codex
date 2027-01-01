@@ -34,7 +34,7 @@ ALLOW, ASK, DENY = "allow", "ask", "deny"
 RANK = {ALLOW: 0, ASK: 1, DENY: 2}
 
 # Things that make a command impossible to judge piece by piece.
-OPAQUE = re.compile(r"\$\(|`|\beval\b|\bbase64\s+(-d|--decode)\b|\bsource\b|^\.\s")
+OPAQUE = re.compile(r"\$\(|`|[<>]\(|\beval\b|\bbase64\s+(-d|--decode)\b|\bsource\b|^\.\s")
 HARMLESS_DEVICES = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"}
 REDIRECT = re.compile(r"\d*>>?\|?\s*([^\s&;|<>]+)")
 WRITES_LAST_ARG = {"cp", "mv", "ln", "install"}
@@ -62,50 +62,137 @@ def _first(patterns, text):
     return None
 
 
-def write_targets(piece):
-    """Paths a single command would write to (redirects + args of writing verbs)."""
-    targets = [t for t in REDIRECT.findall(piece) if not t.isdigit()]
+def _tokens(piece):
     try:
         tokens = shlex.split(REDIRECT.sub(" ", piece))
     except ValueError:
         tokens = REDIRECT.sub(" ", piece).split()
     while tokens and re.match(r"^\w+=", tokens[0]):  # FOO=bar cmd ...
         tokens.pop(0)
+    return tokens
+
+
+def _flag_values(args, short, long):
+    """Values of `-o X`, `-oX`, `--output X`, `--output=X` style flags."""
+    out = []
+    for i, a in enumerate(args):
+        if a in short or a in long:
+            out += args[i + 1:i + 2]
+        elif any(a.startswith(f + "=") for f in long):
+            out.append(a.split("=", 1)[1])
+        elif any(a.startswith(f) and len(a) > len(f) for f in short) and not a.startswith("--"):
+            out.append(a[2:])
+    return out
+
+
+def write_targets(piece):
+    """Paths a single command would write to (redirects + args of writing verbs)."""
+    targets = [t.strip("\"'") for t in REDIRECT.findall(piece) if not t.isdigit()]
+    tokens = _tokens(piece)
     if not tokens:
         return targets
     verb, args = os.path.basename(tokens[0]), tokens[1:]
     paths = [a for a in args if not a.startswith("-")]
-    if verb in WRITES_LAST_ARG and paths:
-        targets.append(paths[-1])
-    elif verb in WRITES_ALL_ARGS or (verb == "sed" and any(a.startswith("-i") for a in args)):
+    # an output file named by a flag, whatever the command (sort -o, tree -o, cut --output, git diff --output)
+    targets += _flag_values(args, ("-o",), ("--output", "--output-file"))
+    if verb in WRITES_LAST_ARG:
+        targets += _flag_values(args, ("-t",), ("--target-directory",))
+        targets += paths if verb == "mv" else paths[-1:]
+    elif verb in WRITES_ALL_ARGS or (verb == "sed" and any(a.startswith(("-i", "--in-place")) for a in args)):
         targets += paths
     elif verb == "dd":
         targets += [a[3:] for a in args if a.startswith("of=")]
+    elif verb == "uniq" and len(paths) > 1:
+        targets.append(paths[1])
     return targets
 
 
 def _self_paths():
-    """The guardian's own files: an agent that may rewrite them can turn the guardian off."""
-    return [str(RULES_FILE), str(HERE), str(STATE_DIR)]
+    """The guardian's own files, and the settings that hook it in: an agent that may rewrite them can turn the
+    guardian off."""
+    return [str(RULES_FILE), str(HERE), str(STATE_DIR), "~/.claude/settings.json", "~/.claude/settings.local.json"]
 
 
-def touches_protected_path(cmd, protected):
+# Commands that only read what they are given: naming one of the guardian's files to these is fine.
+READS_ONLY = {"cat", "head", "tail", "less", "grep", "rg", "egrep", "fgrep", "ls", "ll", "stat", "wc", "file", "du",
+              "diff", "echo", "printf", "cd", "pushd"}
+GIT_READS = {"status", "log", "diff", "show", "blame", "add", "commit", "ls-files"}
+PATHISH = re.compile(r"[~$\w./{}+-]+")
+
+
+def _expand(tok, cwd, home):
+    """Where a path in a command points: quotes off, ~ $HOME $PWD filled in, relative to cwd, links followed.
+    None when it still holds a variable, so nobody can say."""
+    tok = tok.strip("\"'")
+    for var, val in (("${HOME}", home), ("$HOME", home), ("${PWD}", cwd), ("$PWD", cwd)):
+        tok = tok.replace(var, val)
+    if tok.startswith("~"):
+        tok = home + tok[1:]
+    if "$" in tok:
+        return None
+    return os.path.realpath(os.path.join(cwd, tok))
+
+
+def _under(path, root):
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def _only_reads(verb, args):
+    if verb in READS_ONLY:
+        return True
+    if verb in ("python", "python3"):        # running a script in the guardian folder (its own tests) is not a write
+        return bool(args) and not args[0].startswith("-")
+    if verb == "git":
+        sub = next((a for a in args if not a.startswith("-")), "")
+        return sub in GIT_READS and not any(a.startswith("--output") for a in args)
+    return False
+
+
+def path_check(cmd, protected):
+    """(deny reason, ask reason) from the paths a command names. Deny: it writes to a protected path, or hands one of
+    the guardian's own files to anything that does more than read. Ask: a target nobody can resolve ($VAR)."""
     home = str(Path.home())
-    protected = list(protected) + _self_paths()
+    roots = []
+    for p in list(protected) + _self_paths():
+        p_exp = home + p[1:] if p.startswith("~") else p
+        roots.append((p, p_exp))
+        if os.path.realpath(p_exp) != p_exp:
+            roots.append((p, os.path.realpath(p_exp)))
+    selfs = {os.path.realpath(home + p[1:] if p.startswith("~") else p) for p in _self_paths()}
+    cwd, ask = os.getcwd(), None
     for piece in split_command(cmd):
+        tokens = _tokens(piece)
+        verb, args = (os.path.basename(tokens[0]), tokens[1:]) if tokens else ("", [])
         for tok in write_targets(piece):
             if tok in HARMLESS_DEVICES:
                 continue
-            expanded = tok.replace("$HOME", home).replace("${HOME}", home)
-            if expanded.startswith("~"):
-                expanded = home + expanded[1:]
-            # a relative path (rules.json, ../guardian/x) is judged where the command runs
-            expanded = os.path.normpath(os.path.join(os.getcwd(), expanded))
-            for p in protected:
-                p_exp = home + p[1:] if p.startswith("~") else p
-                if expanded == p_exp or expanded.startswith(p_exp.rstrip("/") + "/"):
-                    return f"writes to protected path {p}"
-    return None
+            expanded = _expand(tok, cwd, home)
+            if expanded is None:
+                ask = f"writes to {tok}, which depends on a variable"
+                continue
+            for p, p_exp in roots:
+                if _under(expanded, p_exp):
+                    return f"writes to protected path {p}", None
+                if verb in ("mv", "rm", "rmdir") and _under(p_exp, expanded):
+                    return f"moves or deletes a folder that holds protected path {p}", None
+        if tokens and not _only_reads(verb, args):
+            for tok in args:
+                for cand in {tok, *tok.split("=", 1)[1:], *PATHISH.findall(tok)}:
+                    expanded = _expand(cand, cwd, home) if cand else None
+                    if expanded and any(_under(expanded, sp) or (verb in ("mv", "rm", "rmdir") and _under(sp, expanded))
+                                        for sp in selfs):
+                        return f"{verb} may change the guardian's own files ({cand})", None
+        if verb in ("cd", "pushd"):
+            # later pieces run from there: `cd guardian && echo {} > rules.json`
+            target = _expand(args[0], cwd, home) if args else home
+            if target is None:
+                return None, "changes folder to one that depends on a variable"
+            cwd = target
+    return None, ask
+
+
+def touches_protected_path(cmd, protected):
+    return path_check(cmd, protected)[0]
 
 
 def classify(cmd, rules):
@@ -118,12 +205,12 @@ def classify(cmd, rules):
     why = _first(rules["deny"], cmd)
     if why:
         return DENY, why
-    why = touches_protected_path(cmd, rules.get("protected_paths", []))
+    why, unsure = path_check(cmd, rules.get("protected_paths", []))
     if why:
         return DENY, why
 
     pieces = split_command(cmd)
-    worst, reasons = ALLOW, []
+    worst, reasons = (ASK, [unsure]) if unsure else (ALLOW, [])
     for piece in pieces:
         why = _first(rules["deny"], piece)
         if why:
