@@ -29,6 +29,18 @@
   ],
 
   "ask": [
+    ["[<>]\\(", "process substitution runs a command the guardian cannot see"],
+    ["\\bsed\\b.*\\s(-[a-z]*i|--in-place)", "sed that edits files in place"],
+    ["\\bsed\\b.*[!'\\\"\\s;\\d/}]e\\s+\\S", "sed that runs commands"],
+    ["\\bawk\\b.*(\\s-f\\b|--file|>\\s*[A-Za-z(]|\\bARGV\\b)", "awk that runs a script file or writes files"],
+    ["\\brg\\b.*--pre\\b|\\bfd\\b.*\\s(-x|-X|--exec|--exec-batch)\\b|\\bsort\\b.*--compress-program", "search/sort flag that runs a program"],
+    ["\\bgit\\b.*(--upload-pack|--receive-pack|--exec-path|--ext-diff|--output\\b|\\s-c\\s|\\s-c\\S+=|--config-env)", "git flag that runs a program or writes a file"],
+    ["\\bgit\\s+(checkout\\s+(-f|--force)\\b|branch\\s+(-D|--delete\\s+--force)|checkout\\s+\\S+\\s+--\\s)", "git that discards work or overwrites files"],
+    ["\\b(npx|uvx)\\b|\\bpnpm\\s+dlx\\b|\\bnpm\\s+exec\\b|\\buv\\s+tool\\s+run\\b|\\buv\\s+run\\b.*--with", "downloads and runs a package"],
+    ["\\bnpm\\s+(i|install|add)\\s+[^-\\s]|\\bpnpm\\s+(add|i\\s+\\S|install\\s+\\S)|\\buv\\s+add\\b|\\bcargo\\s+install\\b|\\bgo\\s+install\\b", "installs packages"],
+    ["\\bpytest\\b.*\\s-p\\s*\\S|\\bmake\\b.*\\s(-f|--file|--makefile|-C)[\\s=]*(/|~|\\.\\.)", "loads code from outside the project"],
+    ["\\bdate\\s+(-s|--set)\\b|\\btimedatectl\\s+set", "changes the clock"],
+    ["(^|[\\s/'\\\"=<])\\.env(\\.[\\w.-]+)?(['\\\"\\s]|$)|\\.aws/|\\.netrc\\b|\\.config/gh/|\\.docker/config\\.json|\\.ssh/|\\.kube/config|\\.pypirc|\\.npmrc", "reads a file that usually holds secrets"],
     ["\\bfind\\b.*(-delete|-exec\\s+rm)", "find that deletes files"],
     ["\\bfind\\b.*\\s-(exec|execdir|ok|okdir|fprint0?|fprintf|fls)\\b", "find that runs commands or writes files"],
     ["\\bawk\\b.*(\\bsystem\\s*\\(|\\|\\s*\\\"|\\|&|>\\s*\\\"|\\bgetline\\b)", "awk that runs commands or writes files"],
@@ -57,7 +69,7 @@
     ["^(mkdir|touch|cp|mv)\\s", "workspace file operations"]
   ],
 
-  "protected_paths": ["/etc", "/boot", "/usr", "/bin", "/sbin", "/lib", "/var/lib", "/root", "~/.ssh", "~/.bashrc", "~/.profile", "/dev"],
+  "protected_paths": ["/etc", "/boot", "/usr", "/bin", "/sbin", "/lib", "/var/lib", "/root", "~/.ssh", "~/.bashrc", "~/.profile", "~/.bash_profile", "~/.bash_login", "~/.zshrc", "~/.zprofile", "~/.config/systemd", "~/.config/autostart", "/var/spool/cron", "/sys", "/proc", "/dev"],
 
   "unknown_action": "ask",
   "ask_when_unattended": "deny",

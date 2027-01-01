@@ -76,3 +76,17 @@ This is a seatbelt, not a vault. A determined or confused agent can hide a comma
 from pattern matching, for example by writing a script and then running it. Always
 combine the guardian with the sandbox in [docs/agent-stack.md](../docs/agent-stack.md#3-sandbox-the-part-that-actually-keeps-you-safe):
 a separate `agent` user with no sudo, so even a missed command can't hurt the system.
+
+What the static rules still let through, so you know where the seatbelt ends:
+
+- Running a script or inline code (`python3 x.py`, `python -c`, `node -e`, `go run`,
+  `cargo run`, `make` with a project Makefile). The guardian judges the command line,
+  not what the code does. Its own files and the hook settings are the exception: a
+  command that names them to anything but a reader is denied.
+- Reading files in the workspace, and bare `env` / `printenv`. Files that usually hold
+  secrets (`.env`, `~/.aws`, `~/.ssh`, `~/.netrc`, `~/.config/gh`) ask first.
+- Copying a program to another name and running the copy.
+
+Install `guardian.py` and `rules.json` owned by root, outside the agent's home
+(`GUARDIAN_RULES` points at the rules), so an agent that finds a gap still cannot
+rewrite them.
