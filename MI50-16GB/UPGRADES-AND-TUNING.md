@@ -41,7 +41,7 @@ To find the cap that suits each model, measure rather than guess: Argos's
 **Profiles -> Power** sets a cap (and optionally a top SCLK) per model profile
 while it runs, and llama-bench results there record watts and tokens per watt
 for each setting. In Docker it writes through fan-bridge
-(ilofanmonitorgpu's `/api/power`), which refuses a raise while a GPU's junction
+(LLMExternalFanMontior's `/api/power`), which refuses a raise while a GPU's junction
 is at or above 95 C. Start the comparison at stock, 180 W and 150 W.
 
 Undervolting on Vega 20 uses the 3-point `OD_VDDC_CURVE` in `pp_od_clk_voltage` [S33]:
@@ -91,7 +91,7 @@ Reported numbers:
 
 Ways to stretch 16 GB:
 
-- Quantize the KV cache (`-ctk q8_0 -ctv q8_0` with `-fa`). Your fork's turbo KV types (`turbo3`/`turbo4`) give about 3.3× KV capacity; see `/home/user/mx-llama.cpp-Rocm10/GFX906-ROCM10.md`. Multi-GPU split with turbo is unverified there.
+- Quantize the KV cache (`-ctk q8_0 -ctv q8_0` with `-fa`). Your fork's turbo KV types (`turbo3`/`turbo4`) give about 3.3× KV capacity; see [GFX906-ROCM10.md](https://github.com/Wizard815/mx-llama.cpp-Rocm10/blob/master/GFX906-ROCM10.md). RockComp's notes say turbo works on two cards with `-sm layer`.
 - Mixing a 16 GB and a 32 GB card: put the 32 GB card first and use `-ts 2,1` or `--tensor-split` by VRAM. Use `-sm layer` across PCIe. Use the same VBIOS family on every card [S2].
 
 ## Multi-card and P2P

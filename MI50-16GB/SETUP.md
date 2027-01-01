@@ -95,7 +95,7 @@ What the 16 GB-specific choices do:
 | Flag | On 16 GB | Why |
 |---|---|---|
 | `-ctk q8_0 -ctv q8_0` | always | halves the KV cache against f16 at almost no quality cost |
-| `-ctk q8_0 -ctv turbo4` | when context is the limit | the fork's turbo V types give about 3.3× KV capacity at a decode-speed cost; one GPU only, multi-GPU split is unverified |
+| `-ctk q8_0 -ctv turbo4` | when context is the limit | the fork's turbo V types give about 3.3× KV capacity at a decode-speed cost; RockComp's notes say it also works on two cards with `-sm layer` |
 | `-ub 512` | for dense models | a smaller ubatch shrinks the compute buffer by a few hundred MB; it slows long-prompt prefill |
 | `-np 1` | unless you need parallel users | each slot needs its own share of context |
 | `--fit on` | to find a starting point | lets llama.cpp shrink unset context/offload to fit; set the values explicitly in Argos once known |
@@ -118,11 +118,11 @@ instead of a hand-written command line.
 - Keep the same BIOS family on every card; mixed VBIOS versions caused ROCm
   problems on 32 GB cards [S2].
 
-## 6. Software to run it on (as of 2026-11-26)
+## 6. Software to run it on (updated 2027-01-01)
 
 - **mx-llama.cpp-Rocm10** (this server's build) runs unchanged on 16 GB.
-- **rayakame/llama.cpp-gfx906 v0.7.1** (2026-11-25) is the fastest measured
-  fork for Qwen3.8 27B on a 32 GB MI50 with MTP: +17% to +101% over
+- **rayakame/llama.cpp-gfx906** (v0.8.0 is current) was the fastest measured
+  fork at v0.7.1 (2026-11-25) for Qwen3.8 27B on a 32 GB MI50 with MTP: +17% to +101% over
   mx-llama.cpp at one user [S49]. It ships a Docker image, so it is easy to A/B
   against your build on the 16 GB card before porting more of it.
 - **vLLM**: nlzy/vllm-gfx906 was archived on 2026-02-20. The maintained forks

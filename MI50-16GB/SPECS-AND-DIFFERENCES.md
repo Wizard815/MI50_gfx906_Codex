@@ -75,13 +75,13 @@ rocminfo | grep -o 'gfx906[^ ]*' | head -1            # sramecc+ or sramecc-
 | BAR | 16 GB BAR; still needs Above 4G Decoding | 32 GB BAR on most BIOSes. The original AMD 275395 BIOS exposes only a 16 GB BAR, which breaks Vulkan [S2] |
 | ReBAR | stock BIOS unknown; Pro VII Lenovo BIOS: yes (one report) [S2] | yes on V420, 274474 and Apple; no on 275395 [S2] |
 | Cross-flash options | Pro VII 16GB (WS/Lenovo), Radeon VII (no display per one report, display works per another) | V420, Apple Pro VII 32GB, 274474 |
-| HBM OC | untested on MI50; Radeon VII commonly reaches 1200 MHz | 1180 MHz on your cards |
+| HBM OC | untested on MI50; Radeon VII commonly reaches 1200 MHz | 1180 MHz works for others; an HBM overclock crashed this server, so don't |
 | Price, Nov 2026 | ~$300 used on US eBay | ~$500–830 used on US eBay |
 | Supply | less common in the West; common in China | the main used-market card in 2026 |
 
 ## Software support (both variants)
 
 - **Official ROCm:** gfx906 entered maintenance mode in ROCm 6.0, with ROCm 5.7 the last fully supported release. Fixes ended around Q2 2024, and ROCm 7.0 shows gfx906 as unsupported [S22]. ROCm 10 officially starts at gfx908 [S23].
-- **Community:** mixa3607/ML-gfx906 provides llama.cpp, ComfyUI and PyTorch images. Its pre-TheRock legacy builds (6.3.3) were dropped in 2026, and current presets use ROCm 7.14 [S24]. Wizard815/TheRock-gfx906 builds ROCm 10 with one patch [S23]. Your local checkouts: `/home/user/ML-gfx906`, `/home/user/TheRock-gfx906`, `/home/user/mx-llama.cpp-Rocm10/GFX906-ROCM10.md`.
+- **Community:** mixa3607/ML-gfx906 provides llama.cpp, ComfyUI and PyTorch images. Its pre-TheRock legacy builds (6.3.3) were dropped in 2026, and current presets use ROCm 7.14 [S24]. Wizard815/TheRock-gfx906 builds ROCm 10, with no compiler patch since ww46 [S23].
 - **Vulkan (Mesa RADV)** works regardless of AMD's support list. One article cites a Mar 2026 benchmark where Vulkan was faster on short-context dense models and ROCm faster on MoE and long context (one report) [S25].
 - None of this depends on 16 vs 32 GB. The ISA is the same, so binaries and images are identical.

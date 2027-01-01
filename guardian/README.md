@@ -38,7 +38,7 @@ python3 test_guardian.py                # run the tests
     "PreToolUse": [
       {
         "matcher": "Bash|Write|Edit|MultiEdit",
-        "hooks": [{ "type": "command", "command": "/home/agent/Mi50/guardian/guardian.py hook" }]
+        "hooks": [{ "type": "command", "command": "/home/agent/MI50_gfx906_Codex/guardian/guardian.py hook" }]
       }
     ]
   }
@@ -50,7 +50,7 @@ the agent's shell. `guardian-shell` checks each `$SHELL -c "…"` command and on
 hands it to the real bash:
 
 ```bash
-export SHELL=/home/agent/Mi50/guardian/guardian-shell
+export SHELL=/home/agent/MI50_gfx906_Codex/guardian/guardian-shell
 ```
 
 Different tools pick their shell in different ways. After setting it up, ask the agent to
